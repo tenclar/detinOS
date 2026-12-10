@@ -55,3 +55,32 @@ jobs:
           push: true
           tags: ${{ steps.prep.outputs.frontend_tag }}
 
+      - name: Trigger Portainer Swarm Webhooks
+        env:
+          BACKEND_WEBHOOK: ${{ secrets.PORTAINER_BACKEND_WEBHOOK }}
+          FRONTEND_WEBHOOK: ${{ secrets.PORTAINER_FRONTEND_WEBHOOK }}
+          STACK_WEBHOOK: ${{ secrets.PORTAINER_STACK_WEBHOOK }}
+        run: |
+          if [ -n "$BACKEND_WEBHOOK" ]; then
+            echo "Disparando webhook do serviço backend no Portainer..."
+            curl --fail --silent --show-error -X POST "$BACKEND_WEBHOOK"
+            echo "Backend atualizado com sucesso."
+          else
+            echo "PORTAINER_BACKEND_WEBHOOK não configurado; pulando."
+          fi
+
+          if [ -n "$FRONTEND_WEBHOOK" ]; then
+            echo "Disparando webhook do serviço frontend no Portainer..."
+            curl --fail --silent --show-error -X POST "$FRONTEND_WEBHOOK"
+            echo "Frontend atualizado com sucesso."
+          else
+            echo "PORTAINER_FRONTEND_WEBHOOK não configurado; pulando."
+          fi
+
+          if [ -n "$STACK_WEBHOOK" ]; then
+            echo "Disparando webhook da stack no Portainer..."
+            curl --fail --silent --show-error -X POST "$STACK_WEBHOOK"
+            echo "Stack atualizada com sucesso."
+          fi
+
+
