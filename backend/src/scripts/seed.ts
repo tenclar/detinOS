@@ -159,7 +159,10 @@ export async function runSeed() {
   let adminUser = await prisma.user.findFirst({ where: { role: Role.ADMIN } });
   if (existingAdminCount === 0) {
     console.log('🔐 Nenhum administrador encontrado — criando conta ADMIN inicial...');
-    const initialAdminPassword = process.env.ADMIN_INITIAL_PASSWORD || 'admin123';
+    const initialAdminPassword =
+      process.env.INITIAL_ADMIN_PASSWORD?.trim() ||
+      process.env.ADMIN_INITIAL_PASSWORD?.trim() ||
+      'admin123';
     const adminPasswordHash = await bcrypt.hash(initialAdminPassword, 10);
 
     adminUser = await prisma.user.upsert({
