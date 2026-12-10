@@ -1,8 +1,29 @@
-import { Prisma } from '@prisma/client';
+import { Prisma, Role, Status } from '@prisma/client';
 import { prisma } from '../../lib/prisma';
-import { ConflictError, NotFoundError } from '../../utils/app-error';
+import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '../../utils/app-error';
 import { hashPassword } from '../../utils/password';
 import { CreateUserInput, ListUsersQuery, ResetUserPasswordInput, UpdateUserInput } from './user.schema';
+
+interface ActingUser {
+  id: string;
+  role: Role;
+}
+
+const USER_PUBLIC_SELECT = {
+  id: true,
+  name: true,
+  username: true,
+  email: true,
+  role: true,
+  contact: true,
+  status: true,
+  departmentId: true,
+  department: { select: { id: true, name: true, acronym: true } },
+  partnerAgencyId: true,
+  partnerAgency: { select: { id: true, name: true, acronym: true } },
+  createdAt: true,
+  updatedAt: true,
+} satisfies Prisma.UserSelect;
 
 export class UserService {
   async listUsers(query: ListUsersQuery) {
@@ -23,19 +44,7 @@ export class UserService {
 
     const users = await prisma.user.findMany({
       where,
-      select: {
-        id: true,
-        name: true,
-        username: true,
-        email: true,
-        role: true,
-        contact: true,
-        status: true,
-        department: { select: { id: true, name: true, acronym: true } },
-        partnerAgency: { select: { id: true, name: true, acronym: true } },
-        createdAt: true,
-        updatedAt: true,
-      },
+      select: USER_PUBLIC_SELECT,
       orderBy: { name: 'asc' },
     });
 
@@ -45,21 +54,7 @@ export class UserService {
   async getUserById(id: string) {
     const user = await prisma.user.findUnique({
       where: { id },
-      select: {
-        id: true,
-        name: true,
-        username: true,
-        email: true,
-        role: true,
-        contact: true,
-        status: true,
-        departmentId: true,
-        department: true,
-        partnerAgencyId: true,
-        partnerAgency: true,
-        createdAt: true,
-        updatedAt: true,
-      },
+      select: USER_PUBLIC_SELECT,
     });
 
     if (!user) {
@@ -69,10 +64,17 @@ export class UserService {
     return user;
   }
 
-  async createUser(input: CreateUserInput) {
+  async createUser(input: CreateUserInput, actor: ActingUser) {
+    if (actor.role !== Role.ADMIN && input.role === Role.ADMIN) {
+      throw new ForbiddenError('Apenas administradores podem criar usuários com perfil Administrador.');
+    }
+
     const existing = await prisma.user.findFirst({
       where: {
-        OR: [{ email: input.email }, { username: input.username }],
+        OR: [
+          { email: { equals: input.email, mode: 'insensitive' } },
+          { username: { equals: input.username, mode: 'insensitive' } },
+        ],
       },
     });
 
@@ -87,27 +89,29 @@ export class UserService {
         ...input,
         password: passwordHash,
       },
-      select: {
-        id: true,
-        name: true,
-        username: true,
-        email: true,
-        role: true,
-        contact: true,
-        status: true,
-        departmentId: true,
-        partnerAgencyId: true,
-        createdAt: true,
-      },
+      select: USER_PUBLIC_SELECT,
     });
 
     return user;
   }
 
-  async updateUser(id: string, input: UpdateUserInput) {
+  async updateUser(id: string, input: UpdateUserInput, actor: ActingUser) {
     const user = await prisma.user.findUnique({ where: { id } });
     if (!user) {
       throw new NotFoundError('Usuário não encontrado');
+    }
+
+    if (actor.role !== Role.ADMIN && (user.role === Role.ADMIN || input.role === Role.ADMIN)) {
+      throw new ForbiddenError('Apenas administradores podem gerenciar ou atribuir o perfil Administrador.');
+    }
+
+    if (actor.id === id) {
+      if (input.status === Status.INATIVO) {
+        throw new BadRequestError('Você não pode desativar sua própria conta de usuário.');
+      }
+      if (input.role && input.role !== user.role) {
+        throw new BadRequestError('Você não pode alterar seu próprio perfil de acesso.');
+      }
     }
 
     if (input.email || input.username) {
@@ -115,8 +119,8 @@ export class UserService {
         where: {
           id: { not: id },
           OR: [
-            ...(input.email ? [{ email: input.email }] : []),
-            ...(input.username ? [{ username: input.username }] : []),
+            ...(input.email ? [{ email: { equals: input.email, mode: 'insensitive' as const } }] : []),
+            ...(input.username ? [{ username: { equals: input.username, mode: 'insensitive' as const } }] : []),
           ],
         },
       });
@@ -129,18 +133,7 @@ export class UserService {
     const updated = await prisma.user.update({
       where: { id },
       data: input,
-      select: {
-        id: true,
-        name: true,
-        username: true,
-        email: true,
-        role: true,
-        contact: true,
-        status: true,
-        departmentId: true,
-        partnerAgencyId: true,
-        updatedAt: true,
-      },
+      select: USER_PUBLIC_SELECT,
     });
 
     return updated;

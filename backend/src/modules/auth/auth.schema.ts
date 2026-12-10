@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 export const loginSchema = z.object({
-  login: z.string().min(1, 'Login ou e-mail é obrigatório'),
+  login: z.string().trim().min(1, 'Login ou e-mail é obrigatório').toLowerCase(),
   password: z.string().min(1, 'Senha é obrigatória'),
 });
 

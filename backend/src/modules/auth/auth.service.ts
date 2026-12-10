@@ -6,9 +6,14 @@ import { ChangePasswordInput, LoginInput } from './auth.schema';
 
 export class AuthService {
   async authenticate(input: LoginInput) {
+    const normalizedLogin = input.login.trim().toLowerCase();
+
     const user = await prisma.user.findFirst({
       where: {
-        OR: [{ email: input.login }, { username: input.login }],
+        OR: [
+          { email: { equals: normalizedLogin, mode: 'insensitive' } },
+          { username: { equals: normalizedLogin, mode: 'insensitive' } },
+        ],
       },
       include: {
         department: {
@@ -39,6 +44,7 @@ export class AuthService {
       username: user.username,
       email: user.email,
       role: user.role,
+      status: user.status,
       contact: user.contact,
       department: user.department,
       partnerAgency: user.partnerAgency,
@@ -51,13 +57,21 @@ export class AuthService {
     const user = await prisma.user.findUnique({
       where: { id: userId },
       include: {
-        department: true,
-        partnerAgency: true,
+        department: {
+          select: { id: true, name: true, acronym: true },
+        },
+        partnerAgency: {
+          select: { id: true, name: true, acronym: true },
+        },
       },
     });
 
     if (!user) {
       throw new UnauthorizedError('Usuário não encontrado');
+    }
+
+    if (user.status !== Status.ATIVO) {
+      throw new UnauthorizedError('Esta conta de usuário está desativada. Contate o administrador.');
     }
 
     const { password, ...safeUser } = user;

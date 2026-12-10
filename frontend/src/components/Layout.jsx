@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Outlet, useNavigate, Link, useLocation } from 'react-router-dom';
 import { LayoutDashboard, Ticket, Users, Settings, LogOut, Menu, Bell, Search, Plus, PieChart, Book } from 'lucide-react';
-import { useAuth, getInitials } from '../context/AuthContext';
+import { useAuth } from '../context/AuthContext';
+import { getInitials } from '../utils/auth';
 import './Layout.css';
 
 export default function Layout() {
@@ -10,25 +11,21 @@ export default function Layout() {
   const location = useLocation();
   const { user, logout } = useAuth();
 
-  const currentUser = user || {
-    name: 'João Silva',
-    roleLabel: 'Usuário Comum',
-    initials: 'JS'
-  };
+  if (!user) return null;
 
   const handleLogout = () => {
     logout();
-    navigate('/');
+    navigate('/', { replace: true });
   };
 
   const navItems = [
     { path: '/dashboard', icon: LayoutDashboard, label: 'Dashboard Usuário' },
     { path: '/kb', icon: Book, label: 'Central de Ajuda' },
     { path: '/tickets', icon: Ticket, label: 'Meus Chamados' },
-    { path: '/team', icon: Users, label: 'Fila do Técnico' },
-    { path: '/manager', icon: PieChart, label: 'Visão Gerencial' },
-    { path: '/settings', icon: Settings, label: 'Configurações' },
-  ];
+    { path: '/team', icon: Users, label: 'Fila do Técnico', roles: ['ADMIN', 'GESTOR', 'TECNICO'] },
+    { path: '/manager', icon: PieChart, label: 'Visão Gerencial', roles: ['ADMIN', 'GESTOR'] },
+    { path: '/settings', icon: Settings, label: 'Configurações', roles: ['ADMIN', 'GESTOR'] },
+  ].filter((item) => !item.roles || item.roles.includes(user.role));
 
   return (
     <div className="app-layout">
@@ -83,10 +80,10 @@ export default function Layout() {
               <span className="badge">3</span>
             </button>
             <div className="user-profile">
-              <div className="avatar">{currentUser.initials || getInitials(currentUser.name)}</div>
+              <div className="avatar">{user.initials || getInitials(user.name)}</div>
               <div className="user-info">
-                <span className="user-name">{currentUser.name}</span>
-                <span className="user-role">{currentUser.roleLabel || currentUser.role || 'Usuário Comum'}</span>
+                <span className="user-name">{user.name}</span>
+                <span className="user-role">{user.roleLabel || user.role}</span>
               </div>
             </div>
           </div>

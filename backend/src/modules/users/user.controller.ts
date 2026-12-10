@@ -20,14 +20,14 @@ export class UserController {
 
   async create(request: FastifyRequest, reply: FastifyReply) {
     const input = createUserSchema.parse(request.body);
-    const user = await userService.createUser(input);
+    const user = await userService.createUser(input, request.user);
     return reply.status(201).send(user);
   }
 
   async update(request: FastifyRequest, reply: FastifyReply) {
     const { id } = z.object({ id: z.string().uuid() }).parse(request.params);
     const input = updateUserSchema.parse(request.body);
-    const updated = await userService.updateUser(id, input);
+    const updated = await userService.updateUser(id, input, request.user);
     return reply.status(200).send(updated);
   }
 

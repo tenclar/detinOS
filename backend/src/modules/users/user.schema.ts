@@ -14,11 +14,11 @@ export const createUserSchema = z.object({
 });
 
 export const updateUserSchema = z.object({
-  name: z.string().min(2).optional(),
-  email: z.string().email().optional(),
-  username: z.string().min(3).optional(),
+  name: z.string().min(2, 'Nome deve ter no mínimo 2 caracteres').trim().optional(),
+  email: z.string().email('E-mail inválido').trim().toLowerCase().optional(),
+  username: z.string().min(3, 'Username deve ter no mínimo 3 caracteres').trim().toLowerCase().optional(),
   role: z.nativeEnum(Role).optional(),
-  contact: z.string().optional().nullable(),
+  contact: z.string().trim().optional().nullable(),
   departmentId: z.string().uuid().optional().nullable(),
   partnerAgencyId: z.string().uuid().optional().nullable(),
   status: z.nativeEnum(Status).optional(),

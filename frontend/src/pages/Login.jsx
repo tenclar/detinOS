@@ -1,27 +1,38 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Lock, User, Monitor } from 'lucide-react';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { Lock, User, Monitor, AlertCircle } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import './Login.css';
 
 export default function Login() {
-  const [email, setEmail] = useState('');
+  const [loginInput, setLoginInput] = useState('');
   const [password, setPassword] = useState('');
-  const [loading, setLoading] = useState(false);
+  const [rememberMe, setRememberMe] = useState(true);
+  const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+
   const navigate = useNavigate();
-  const { login } = useAuth();
+  const location = useLocation();
+  const { login, isAuthenticated, loading } = useAuth();
+
+  if (!loading && isAuthenticated) {
+    const redirectTo = location.state?.from?.pathname || '/dashboard';
+    return <Navigate to={redirectTo} replace />;
+  }
 
   const handleLogin = async (e) => {
     e.preventDefault();
-    setLoading(true);
+    setError('');
+    setSubmitting(true);
+
     try {
-      await login(email, password);
-      setLoading(false);
-      navigate('/dashboard');
+      await login(loginInput, password, rememberMe);
+      const redirectTo = location.state?.from?.pathname || '/dashboard';
+      navigate(redirectTo, { replace: true });
     } catch (err) {
-      setLoading(false);
-      console.error('Erro no login:', err);
-      navigate('/dashboard');
+      setError(err?.message || 'Não foi possível autenticar. Verifique suas credenciais.');
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -34,57 +45,73 @@ export default function Login() {
           <p>Sistema Central de Suporte e Atendimento de TI</p>
         </div>
       </div>
-      
+
       <div className="login-right">
         <div className="login-card glass-panel">
           <h2>Bem-vindo de volta</h2>
           <p className="login-subtitle">Acesse com suas credenciais institucionais</p>
-          
+
+          {error && (
+            <div className="login-error" role="alert">
+              <AlertCircle size={18} />
+              <span>{error}</span>
+            </div>
+          )}
+
           <form onSubmit={handleLogin} className="login-form">
             <div className="form-group">
-              <label>Usuário ou E-mail</label>
+              <label htmlFor="login-input">Usuário ou E-mail</label>
               <div className="input-with-icon">
                 <User className="input-icon" size={20} />
-                <input 
-                  type="text" 
-                  className="input-field" 
-                  placeholder="Ex: joao.silva"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  required 
+                <input
+                  id="login-input"
+                  type="text"
+                  className="input-field"
+                  placeholder="Ex: admin ou joao.silva"
+                  value={loginInput}
+                  onChange={(e) => setLoginInput(e.target.value)}
+                  autoComplete="username"
+                  required
                 />
               </div>
             </div>
-            
+
             <div className="form-group">
-              <label>Senha</label>
+              <label htmlFor="password-input">Senha</label>
               <div className="input-with-icon">
                 <Lock className="input-icon" size={20} />
-                <input 
-                  type="password" 
-                  className="input-field" 
+                <input
+                  id="password-input"
+                  type="password"
+                  className="input-field"
                   placeholder="••••••••"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  required 
+                  autoComplete="current-password"
+                  required
                 />
               </div>
             </div>
-            
+
             <div className="form-options">
               <label className="remember-me">
-                <input type="checkbox" /> Lembrar-me
+                <input
+                  type="checkbox"
+                  checked={rememberMe}
+                  onChange={(e) => setRememberMe(e.target.checked)}
+                />
+                Lembrar-me
               </label>
-              <a href="#" className="forgot-password">Esqueceu a senha?</a>
+              <span className="forgot-password-hint">Esqueceu a senha? Contate a DTI</span>
             </div>
-            
-            <button type="submit" className="btn-primary login-btn" disabled={loading}>
-              {loading ? 'Autenticando...' : 'Entrar no Sistema'}
+
+            <button type="submit" className="btn-primary login-btn" disabled={submitting}>
+              {submitting ? 'Autenticando...' : 'Entrar no Sistema'}
             </button>
           </form>
-          
+
           <div className="login-footer">
-            <p>Precisa de ajuda para acessar? <a href="#">Consulte o guia</a></p>
+            <p>Precisa de ajuda para acessar? Procure o administrador da DTI.</p>
           </div>
         </div>
       </div>
