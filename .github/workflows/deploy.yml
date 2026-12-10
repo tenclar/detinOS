@@ -7,9 +7,10 @@ on:
 
 jobs:
   build-and-push:
+    if: "!contains(github.event.head_commit.message, '[skip ci]')"
     runs-on: ubuntu-latest
     permissions:
-      contents: read
+      contents: write
       packages: write
 
     steps:
@@ -30,8 +31,10 @@ jobs:
         id: prep
         run: |
           OWNER=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
-          echo "backend_tag=ghcr.io/${OWNER}/detinos-backend:latest" >> $GITHUB_OUTPUT
-          echo "frontend_tag=ghcr.io/${OWNER}/detinos-frontend:latest" >> $GITHUB_OUTPUT
+          SHORT_SHA=$(echo "${{ github.sha }}" | cut -c1-7)
+          echo "short_sha=${SHORT_SHA}" >> $GITHUB_OUTPUT
+          echo "backend_repo=ghcr.io/${OWNER}/detinos-backend" >> $GITHUB_OUTPUT
+          echo "frontend_repo=ghcr.io/${OWNER}/detinos-frontend" >> $GITHUB_OUTPUT
 
       - name: Build and push Backend image
         uses: docker/build-push-action@v5
@@ -42,7 +45,9 @@ jobs:
           provenance: false
           sbom: false
           push: true
-          tags: ${{ steps.prep.outputs.backend_tag }}
+          tags: |
+            ${{ steps.prep.outputs.backend_repo }}:latest
+            ${{ steps.prep.outputs.backend_repo }}:sha-${{ steps.prep.outputs.short_sha }}
 
       - name: Build and push Frontend image
         uses: docker/build-push-action@v5
@@ -53,34 +58,24 @@ jobs:
           provenance: false
           sbom: false
           push: true
-          tags: ${{ steps.prep.outputs.frontend_tag }}
+          tags: |
+            ${{ steps.prep.outputs.frontend_repo }}:latest
+            ${{ steps.prep.outputs.frontend_repo }}:sha-${{ steps.prep.outputs.short_sha }}
 
-      - name: Trigger Portainer Swarm Webhooks
-        env:
-          BACKEND_WEBHOOK: ${{ secrets.PORTAINER_BACKEND_WEBHOOK }}
-          FRONTEND_WEBHOOK: ${{ secrets.PORTAINER_FRONTEND_WEBHOOK }}
-          STACK_WEBHOOK: ${{ secrets.PORTAINER_STACK_WEBHOOK }}
+      - name: Update docker-compose.yml image tags (GitOps)
         run: |
-          if [ -n "$BACKEND_WEBHOOK" ]; then
-            echo "Disparando webhook do serviço backend no Portainer..."
-            curl --fail --silent --show-error -X POST "$BACKEND_WEBHOOK"
-            echo "Backend atualizado com sucesso."
-          else
-            echo "PORTAINER_BACKEND_WEBHOOK não configurado; pulando."
+          SHORT_SHA="${{ steps.prep.outputs.short_sha }}"
+          sed -i -E "s|(ghcr\.io/[^:]+/detinos-backend):[^[:space:]]+|\1:sha-${SHORT_SHA}|g" docker-compose.yml
+          sed -i -E "s|(ghcr\.io/[^:]+/detinos-frontend):[^[:space:]]+|\1:sha-${SHORT_SHA}|g" docker-compose.yml
+
+          if git diff --quiet docker-compose.yml; then
+            echo "docker-compose.yml já está atualizado."
+            exit 0
           fi
 
-          if [ -n "$FRONTEND_WEBHOOK" ]; then
-            echo "Disparando webhook do serviço frontend no Portainer..."
-            curl --fail --silent --show-error -X POST "$FRONTEND_WEBHOOK"
-            echo "Frontend atualizado com sucesso."
-          else
-            echo "PORTAINER_FRONTEND_WEBHOOK não configurado; pulando."
-          fi
-
-          if [ -n "$STACK_WEBHOOK" ]; then
-            echo "Disparando webhook da stack no Portainer..."
-            curl --fail --silent --show-error -X POST "$STACK_WEBHOOK"
-            echo "Stack atualizada com sucesso."
-          fi
-
-
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docker-compose.yml
+          git commit -m "chore(deploy): atualiza tags das imagens para sha-${SHORT_SHA} [skip ci]"
+          git pull --rebase origin main
+          git push origin HEAD:main
