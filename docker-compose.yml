@@ -19,7 +19,7 @@ services:
 
   # 2. Fastify Backend Service
   backend:
-    image: ghcr.io/tenclar/detinos-backend:sha-8090651
+    image: ghcr.io/tenclar/detinos-backend:sha-0acf1aa
     container_name: detinos_backend
     restart: always
     environment:
@@ -42,7 +42,7 @@ services:
 
   # 3. React Frontend SPA + Nginx Service
   frontend:
-    image: ghcr.io/tenclar/detinos-frontend:sha-8090651
+    image: ghcr.io/tenclar/detinos-frontend:sha-0acf1aa
     container_name: detinos_frontend
     restart: always
     ports:
